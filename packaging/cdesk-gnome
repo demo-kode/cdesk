@@ -1,0 +1,2 @@
+#!/bin/sh
+exec gnome-terminal --profile=cdesk-contrast --maximize --working-directory="$PWD" -- env CDESK_GNOME_PROFILE=1 /usr/bin/cdesk "$@"

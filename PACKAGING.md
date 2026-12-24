@@ -1,0 +1,71 @@
+# Building and releasing cdesk
+
+## Source and attribution
+
+cdesk is GPL-3.0-only, copyright © 2026 demo-kode. Distribute the matching source archive at no charge beside the MSI and Debian package. Keep the archive accessible for every published build, including previous APT packages. See [GPLv3 section 6](https://spdx.org/licenses/GPL-3.0-only.html) and the included [license](LICENSE).
+
+The source archive includes the project tree, Cargo dependencies, offline Cargo configuration and the exact whisper.cpp tarball from `voice/CMakeLists.txt`. It excludes Git history, credentials, toolchains and model weights. Windows users should extract to a short directory to avoid path-length limits. Extract `voice/whisper-source.tar.gz` to a build directory with `tar -xf` and pass the extracted directory via `-DFETCHCONTENT_SOURCE_DIR_WHISPER_CPP=/absolute/path/to/whisper.cpp-1.9.6` when configuring CMake offline.
+
+- `THIRD-PARTY.txt` records the Cargo license inventory and notices. `python scripts/audit_notices.py` compares Cargo metadata with that inventory and checks notices for the two release targets. Fetch locked sources first if using a regular Git checkout.
+- SQLite is bundled through libsqlite3-sys. The SQLCipher feature is off. [SQLite describes its public-domain status](https://sqlite.org/copyright.html).
+- The CPU voice helper links whisper.cpp and ggml under MIT, and miniaudio under MIT-0. The optional model is downloaded separately on first use. No recordings or model weights ship in the packages.
+- Six font families have separate OFL notices. Prompt Terminal retains its MIT notice. Codex, Claude Code and Git are external programs installed separately.
+- Review changes to licenses, embedded resources and optional build features manually on dependency upgrades. Inventory checks do not constitute legal clearance.
+
+## Build from a clean release commit
+
+Use Python 3.12+, a current stable Rust toolchain with edition 2024, Git, CMake and a C/C++ toolchain. Windows builds use MSVC and WiX 4.0.6. Keep Windows build directories outside personal paths or use the compiler's path remapping options. On Linux use a current build host compatible with your target distribution. Set Rust's `--remap-path-prefix` in `RUSTFLAGS` for private source and dependency paths, and use C/C++ file-prefix maps as appropriate.
+
+~~~sh
+cargo fetch --locked
+python scripts/audit_notices.py
+cargo test --offline --locked --features fixtures
+cargo clippy --offline --locked --all-targets --features fixtures -- -D warnings
+cargo build --locked --offline --release --bin cdesk
+cmake -S voice -B target/voice -DCMAKE_BUILD_TYPE=Release
+cmake --build target/voice --config Release --target cdesk-voice
+~~~
+
+Build the production executable without the test feature. Release binaries contain the normal CLI and first-run wizard. For a Linux musl build, install the Rust target, supply a musl C compiler and pass `--target x86_64-unknown-linux-musl` to Cargo. The native voice helper needs desktop audio and AVX2 on x86-64. Use a baseline toolchain for the oldest supported glibc and strip helper debug information before packaging.
+
+### Windows
+
+~~~powershell
+dotnet tool install wix --version 4.0.6 --tool-path .\target\wix
+python packaging/build.py msi --app target/release/cdesk.exe --voice target/voice/Release/cdesk-voice.exe --wix target/wix/wix.exe
+python scripts/check_release.py --wix target/wix/wix.exe (Get-ChildItem dist/*.msi).FullName
+~~~
+
+WiX installs under LocalAppData and appends the directory to the user's PATH. The MSI upgrade code is stable. The MSI third version field uses `patch × 1000 + alpha`, with 999 reserved for stable. See [Windows Installer version fields](https://learn.microsoft.com/en-us/windows/win32/msi/productversion). Increment the version for each public release. Sign before calculating the final checksums if using Authenticode.
+
+### Debian and Ubuntu
+
+~~~sh
+bash tests/install-linux.sh
+python3 packaging/build.py deb --app target/release/cdesk --voice target/voice/cdesk-voice
+python3 scripts/check_release.py dist/*.deb
+dpkg-deb --info dist/*.deb
+~~~
+
+The builder writes a [Debian binary package](https://manpages.debian.org/bookworm/dpkg-dev/deb.5.en.html) with no post-install scripts. The system owns `/usr/bin/cdesk`, its helper, terminal commands and fonts. Desktop users run `cdesk-setup` to configure their GNOME shortcuts. The alpha version uses a tilde so stable versions supersede it.
+
+### Matching source
+
+Run this from the clean release Git checkout with the exact upstream archive already downloaded. The packaging script checks the pinned upstream checksum and verifies offline Cargo metadata.
+
+~~~sh
+python3 packaging/source.py --whisper /path/to/whisper.cpp-1.9.6.tar.gz --out dist
+~~~
+
+Collect only the MSI, Debian package and matching source archive in a release directory. Generate `SHA256SUMS` there with `sha256sum *.msi *.deb *-source.tar.gz > SHA256SUMS`. Check the hashes, extract and rebuild the source, then attach these four assets to the same reviewed GitHub release. Include direct links to both installers and the matching source. Use a version tag such as `v0.21.0-alpha.62`.
+
+## Signed APT on GitHub Pages
+
+The channel is dedicated to cdesk. Publishing replaces the site's previous contents. Use a dedicated release repository and configure its Pages source as GitHub Actions. See [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+1. Use a dedicated APT signing key. Keep its primary secret offline. Put only an automation-ready, ASCII-armored signing subkey in the protected `apt-signing` environment secret `APT_SIGNING_KEY`. Set the full primary fingerprint in the environment variable `APT_SIGNING_FINGERPRINT`. The workflow needs noninteractive signing. Protect the environment with release approval and default-branch restrictions.
+2. Publish and independently verify the release assets and checksum list. From the default branch run **Publish cdesk APT channel** with that release tag. The workflow checks the package, source archive and hashes, creates signed metadata, tests a local APT download, then deploys only the public site.
+3. Verify the site fingerprint and publish it with the keyring package checksum and download link in the release notes. The generated `cdesk-archive-keyring.deb` installs a source-specific public key, a deb822 source and a package preference. Client instructions are in [Getting started](GETTING_STARTED.md). See [Debian repository guidance](https://wiki.debian.org/DebianRepository/UseThirdParty) and [APT authentication](https://manpages.debian.org/bookworm/apt/apt-secure.8.en.html).
+4. Keep the URL and signing identity stable. Plan a key transition and increment the keyring package version before rotating keys. Test clean installs, upgrades, uninstall, shortcut restoration and a signed update on supported systems.
+
+For a local channel check on Debian or Ubuntu install `apt-utils`, `dpkg-dev` and `gnupg`. With a dedicated signing key available, run `bash packaging/apt.sh PACKAGE.deb HTTPS_BASE MATCHING_SOURCE_URL FINGERPRINT NEW_SITE_DIRECTORY` then `bash tests/apt.sh NEW_SITE_DIRECTORY`. This downloads through a temporary APT configuration without altering system sources.

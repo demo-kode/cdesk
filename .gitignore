@@ -1,0 +1,9 @@
+/target/
+/dist/
+__pycache__/
+.cdesk-rust/
+.env
+*.secret
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

@@ -1,0 +1,50 @@
+{
+    "profiles": [
+        {
+            "name": "cdesk-contrast",
+            "font": {
+                "face": "Departure Mono, Cascadia Mono",
+                "size": 16.5,
+                "weight": "normal",
+                "features": { "liga": 0, "clig": 0, "calt": 0, "kern": 0 }
+            },
+            "colorScheme": "cdesk midnight",
+            "padding": "10, 8, 10, 8",
+            "opacity": 100,
+            "useAcrylic": false,
+            "intenseTextStyle": "bold",
+            "cursorShape": "filledBox",
+            "suppressApplicationTitle": true,
+            "background": "#05120E",
+            "foreground": "#C4FFD6",
+            "selectionBackground": "#124936",
+            "cursorColor": "#77FFAE",
+            "tabColor": "#124936"
+        }
+    ],
+    "schemes": [
+        {
+            "name": "cdesk midnight",
+            "background": "#12171E",
+            "foreground": "#F0F5FA",
+            "cursorColor": "#A4E4FF",
+            "selectionBackground": "#315474",
+            "black": "#12171E",
+            "red": "#FF939D",
+            "green": "#72E2AF",
+            "yellow": "#FFD184",
+            "blue": "#80C4FF",
+            "purple": "#D7B2FF",
+            "cyan": "#72DAED",
+            "white": "#D5E1EF",
+            "brightBlack": "#A6B8CC",
+            "brightRed": "#FFB4BA",
+            "brightGreen": "#99F2C8",
+            "brightYellow": "#FFE0A6",
+            "brightBlue": "#ABD9FF",
+            "brightPurple": "#E4C9FF",
+            "brightCyan": "#A4E4FF",
+            "brightWhite": "#FFFFFF"
+        }
+    ]
+}

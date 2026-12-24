@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.otf binary
+*.ttf binary
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+LICENSE text eol=lf
+packaging/cdesk-gnome text eol=lf
+*.cmd text eol=crlf

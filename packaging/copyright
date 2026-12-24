@@ -1,0 +1,15 @@
+cdesk
+Copyright © 2026 demo-kode
+
+cdesk is free software. You may redistribute and modify it under version 3
+of the GNU General Public License as published by the Free Software Foundation.
+It is distributed without any warranty, including the implied warranties
+of merchantability and fitness for a particular purpose. See LICENSE.
+
+The corresponding source archive is distributed alongside the installers
+on the same release page. For the APT channel follow the source link at
+the repository URL in /etc/apt/sources.list.d/cdesk.sources.
+
+Components retain their own licenses. See THIRD-PARTY.txt for Rust and
+native dependencies, PROMPT-TERMINAL-LICENSE.txt for Prompt Terminal,
+and the six *-OFL.txt files for the bundled fonts.

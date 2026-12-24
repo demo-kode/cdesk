@@ -1,0 +1,80 @@
+name: Publish cdesk APT channel
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag, such as v0.21.0-alpha.62
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cdesk-pages
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    environment: apt-signing
+    permissions:
+      contents: read
+      pages: read
+    env:
+      TAG: ${{ inputs.tag }}
+      FINGERPRINT: ${{ vars.APT_SIGNING_FINGERPRINT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Fetch the published package and match the source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[0-9]+)?$ ]]
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
+          mkdir incoming
+          gh release download "$TAG" --dir incoming --pattern 'cdesk_*_amd64.deb' \
+            --pattern "cdesk-${TAG#v}-source.tar.gz" --pattern SHA256SUMS
+          cd incoming
+          test -s "cdesk-${TAG#v}-source.tar.gz"
+          packages=(cdesk_*_amd64.deb)
+          test "${#packages[@]}" = 1
+          version=${TAG#v}
+          test "$(dpkg-deb -f "${packages[0]}" Version)" = "${version/-/~}-1"
+          sha256sum "${packages[0]}" "cdesk-$version-source.tar.gz" | while read -r hash file; do
+            grep -Fx "$hash  $file" SHA256SUMS
+          done
+          sudo apt-get update
+          sudo apt-get install -y apt-utils dpkg-dev
+      - name: Sign metadata with the dedicated APT key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          unset APT_SIGNING_KEY
+          source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/cdesk-${TAG#v}-source.tar.gz"
+          bash packaging/apt.sh incoming/cdesk_*_amd64.deb "$PAGES_URL" "$source_url" "$FINGERPRINT" site
+      - name: Verify the signed channel and package before publication
+        run: bash tests/apt.sh site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
