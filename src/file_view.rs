@@ -176,7 +176,10 @@ impl FileView {
         app.dirty = true;
         if exe || archive {
             #[cfg(any(test, feature = "fixtures"))]
-            ensure!(!app.ws.is_fixture(), "Opening local builds is disabled in tests");
+            ensure!(
+                !app.ws.is_fixture(),
+                "Opening local builds is disabled in tests"
+            );
             if archive || !cfg!(windows) {
                 return reveal(&file);
             }

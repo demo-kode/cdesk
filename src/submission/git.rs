@@ -142,7 +142,14 @@ fn target(repo: &Repo, action: Action) -> Result<Target> {
     );
     let count = git(
         dir,
-        &["rev-list", "--count", &format!("{}..{head}", repo.base)],
+        // End revisions explicitly. Git otherwise probes the 82-character
+        // range as a filename, which fails in deep Windows worktrees.
+        &[
+            "rev-list",
+            "--count",
+            &format!("{}..{head}", repo.base),
+            "--",
+        ],
     )?
     .parse()?;
     let remote = if action.push() {

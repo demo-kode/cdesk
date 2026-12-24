@@ -18,6 +18,10 @@ pub fn command(cwd: &Path) -> Command {
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .args(["-c", "core.quotepath=false"]);
+    // Backup refs and lock files can exceed MAX_PATH even in short projects.
+    // Scope this to cdesk's Git process, leaving the user's settings alone.
+    #[cfg(windows)]
+    cmd.args(["-c", "core.longpaths=true"]);
     for k in [
         "GIT_DIR",
         "GIT_INDEX_FILE",

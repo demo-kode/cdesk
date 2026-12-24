@@ -218,6 +218,24 @@ fn setup(names: &[&str]) -> Result<(App, Vec<Repo>)> {
 }
 
 #[test]
+fn commit_range_is_never_interpreted_as_a_worktree_path() -> Result<()> {
+    let (mut a, repos) = setup(&["web"])?;
+    let repo = &repos[0];
+    let head = git(&repo.path, &["rev-parse", "HEAD"])?;
+    // Force the ambiguous lookup even on hosts without a path length limit.
+    let range = format!("{}..{head}", repo.base);
+    fs::write(repo.path.join(range), "ordinary file")?;
+    review(&mut a)?;
+    press(&mut a, 'a')?;
+    check(&a, Stage::Consent);
+    press(&mut a, 'n')?;
+    send(&mut a)?;
+    wait(&mut a);
+    check(&a, Stage::Confirm);
+    Ok(())
+}
+
+#[test]
 fn squash_only_reviewed_task_branches_and_keep_original_commits() -> Result<()> {
     let (mut a, repos) = setup(&["web", "api"])?;
     let old = git(&repos[0].path, &["rev-parse", "HEAD"])?;
