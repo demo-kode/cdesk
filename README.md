@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/demo-kode/cdesk/releases">Downloads</a> ·
   <a href="GETTING_STARTED.md">Install</a> ·
   <a href="GUIDE.md">User guide</a> ·
   <a href="harness.md">Model routing</a> ·
@@ -37,7 +38,7 @@ Once the agents finish, press `Ctrl+S`. Edit the draft, then squash changes into
 
 ## Get started
 
-You need Git and either [Codex](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/setup). Install cdesk using the [Windows MSI](GETTING_STARTED.md#windows-x64) or [APT on Debian or Ubuntu](GETTING_STARTED.md#debian-or-ubuntu-amd64).
+You need Git and either [Codex](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/setup). Install cdesk using the [Windows MSI](GETTING_STARTED.md#windows-x64) or [Debian or Ubuntu package](GETTING_STARTED.md#debian-or-ubuntu-amd64).
 
 Open a terminal in a trusted folder containing your Git repositories.
 

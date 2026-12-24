@@ -6,27 +6,19 @@ Use cdesk to run Codex or Claude Code from a folder of Git repositories. A lead 
 
 ### Windows x64
 
-Download the **cdesk x64 MSI** from the release page and double-click it. It installs to `%LOCALAPPDATA%\Programs\cdesk` and adds that directory to your user PATH. Open a new Windows Terminal session and run `cdesk --version`. Restart Terminal if an open window still has the old PATH.
+Download the **cdesk x64 MSI** from [GitHub Releases](https://github.com/demo-kode/cdesk/releases) and double-click it. The alpha installer is unsigned. It installs to `%LOCALAPPDATA%\Programs\cdesk` and adds that directory to your user PATH. Open a new Windows Terminal session and run `cdesk --version`. Restart Terminal if an open window still has the old PATH.
 
 Install [Git for Windows](https://git-scm.com/downloads/win) if `git --version` fails. To remove the application, use **Settings → Apps → Installed apps → cdesk → Uninstall**.
 
 ### Debian or Ubuntu amd64
 
-For automatic upgrades, download the **cdesk-archive-keyring.deb** linked from the release page. Verify the published checksum before installing it. This one-time package adds the cdesk GitHub Pages source and its signing key. In the download folder run
-
-~~~sh
-sudo apt-get install ./cdesk-archive-keyring.deb
-sudo apt-get update
-sudo apt-get install cdesk
-~~~
-
-If you only have the application `.deb`, install it directly. In a folder containing just one version of the application run
+Download the **amd64 .deb** from [GitHub Releases](https://github.com/demo-kode/cdesk/releases). Check its SHA-256 hash against `SHA256SUMS` from the same release. In a folder containing only that version of the package, run the following command.
 
 ~~~sh
 sudo apt-get install ./cdesk_*_amd64.deb
 ~~~
 
-Both methods install Git as a dependency. A direct installation alone won't add a repository. Run `cdesk --version`. To uninstall, use `sudo apt-get remove cdesk`. If you installed the source package, `sudo apt-get purge cdesk-archive-keyring` also removes its source and signing key.
+APT installs Git as a dependency. Run `cdesk --version` to verify the installation. To upgrade, repeat the command with a newer package. To uninstall, run `sudo apt-get remove cdesk`.
 
 ## 2. Configure the terminal
 
