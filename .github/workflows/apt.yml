@@ -13,9 +13,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sign:
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     environment: apt-signing
+    outputs:
+      base: ${{ steps.pages.outputs.base_url }}
+      keyring: ${{ steps.verify.outputs.keyring }}
+      package: ${{ steps.verify.outputs.package }}
     permissions:
       contents: read
       pages: read
@@ -23,11 +28,11 @@ jobs:
       TAG: ${{ inputs.tag }}
       FINGERPRINT: ${{ vars.APT_SIGNING_FINGERPRINT }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Fetch the published package and match the source archive
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,6 +49,7 @@ jobs:
           test "${#packages[@]}" = 1
           version=${TAG#v}
           expected="$(printf '%s' "$version" | tr '-' '~')-1"
+          test "${packages[0]}" = "cdesk_${version}-1_amd64.deb"
           test "$(dpkg-deb -f "${packages[0]}" Version)" = "$expected"
           sha256sum "${packages[0]}" "cdesk-$version-source.tar.gz" | while read -r hash file; do
             grep -Fx "$hash  $file" SHA256SUMS
@@ -56,20 +62,32 @@ jobs:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           set -euo pipefail
-          export GNUPGHOME=$(mktemp -d)
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
           trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$GNUPGHOME"' EXIT
           printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
           unset APT_SIGNING_KEY
+          # The runner must never hold a usable primary secret key.
+          gpg --batch --with-colons --list-secret-keys "$FINGERPRINT" |
+            awk -F: '$1=="sec" && $15=="#" {stub++} $1=="ssb" && $15=="+" {subkey++}
+                     END {exit !(stub==1 && subkey==1)}'
           source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/cdesk-${TAG#v}-source.tar.gz"
           bash packaging/apt.sh incoming/cdesk_*_amd64.deb "$PAGES_URL" "$source_url" "$FINGERPRINT" site
       - name: Verify the signed channel and package before publication
-        run: bash tests/apt.sh site
-      - uses: actions/upload-pages-artifact@v4
+        id: verify
+        run: |
+          set -euo pipefail
+          bash tests/apt.sh site
+          echo "keyring=$(sha256sum site/cdesk-archive-keyring.deb | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "package=$(sha256sum incoming/*.deb | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cat site/SHA256SUMS
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
   deploy:
     needs: sign
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     permissions:
       pages: write
       id-token: write
@@ -78,4 +96,47 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - id: publish
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  install:
+    needs: [sign, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:bookworm-slim', 'ubuntu:24.04']
+    container: ${{ matrix.image }}
+    permissions: {}
+    steps:
+      - name: Install from the public signed repository and compare with the release
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          BASE: ${{ needs.sign.outputs.base }}
+          KEYRING_SHA: ${{ needs.sign.outputs.keyring }}
+          PACKAGE_SHA: ${{ needs.sign.outputs.package }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if command -v cdesk; then exit 1; fi
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl
+          curl --retry 6 --retry-all-errors -fsSL "${BASE%/}/cdesk-archive-keyring.deb" -o setup.deb
+          echo "$KEYRING_SHA  setup.deb" | sha256sum -c -
+          apt-get install -y ./setup.deb
+          grep -Fx "URIs: ${BASE%/}" /etc/apt/sources.list.d/cdesk.sources
+          grep -Fx 'Signed-By: /usr/share/keyrings/cdesk.gpg' /etc/apt/sources.list.d/cdesk.sources
+          apt-get update -o APT::Update::Error-Mode=any
+          apt-cache policy cdesk
+          apt-get download cdesk
+          echo "$PACKAGE_SHA  $(echo cdesk_*_amd64.deb)" | sha256sum -c -
+          apt-get install -y --no-install-recommends cdesk
+          expected=$(printf '%s' "${TAG#v}" | tr '-' '~')
+          test "$(dpkg-query -W -f='${Version}' cdesk)" = "$expected-1"
+          cdesk --version
+          git --version
+          apt-get purge -y cdesk cdesk-archive-keyring
+          test ! -e /etc/apt/sources.list.d/cdesk.sources
+          test ! -e /usr/share/keyrings/cdesk.gpg
+          test ! -e /etc/apt/preferences.d/cdesk

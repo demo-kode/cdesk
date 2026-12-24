@@ -2,11 +2,16 @@
 # Run on a Debian-family build host without touching system sources or installing software.
 set -euo pipefail
 site=$(realpath "$1")
+(cd "$site" && sha256sum -c SHA256SUMS)
+gpgv --keyring "$site/cdesk.gpg" "$site/SHA256SUMS.asc" "$site/SHA256SUMS"
+gpgv --keyring "$site/cdesk.gpg" "$site/dists/stable/InRelease"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
 dpkg-deb -x "$site/cdesk-archive-keyring.deb" bootstrap
 cmp "$site/cdesk.gpg" bootstrap/usr/share/keyrings/cdesk.gpg
+grep -Fx 'Signed-By: /usr/share/keyrings/cdesk.gpg' bootstrap/etc/apt/sources.list.d/cdesk.sources
+test "$(find bootstrap -type f | wc -l)" -eq 3
 sed -e "s|^URIs: .*|URIs: file:$site|" -e "s|/usr/share/keyrings/|$tmp/bootstrap/usr/share/keyrings/|" \
     bootstrap/etc/apt/sources.list.d/cdesk.sources > cdesk.sources
 mkdir -p lists/partial cache/archives/partial
