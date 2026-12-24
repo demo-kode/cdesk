@@ -19,4 +19,4 @@ The frame benchmark uses Ratatui’s TestBackend. It includes content lookup, la
 
 ## Reproduce
 
-See the commands in [README.md](README.md). Run the mixed and modified scenarios separately on a quiet machine. Use a local snapshot for the optional paint example.
+See the commands in [the build guide](GUIDE.md#build-and-verify). Run the mixed and modified scenarios separately on a quiet machine. Use a local snapshot for the optional paint example.

@@ -38,7 +38,7 @@ cdesk uses **Alt+Enter** to send and **Ctrl+V** to paste text and images. The fo
 | GNOME Terminal | `cdesk-setup --check` | `cdesk-setup` | `cdesk-gnome` |
 | GNOME Console | `cdesk-setup --check` | Uses built-in shortcuts | `cdesk` uses the terminal font |
 
-Keep the backup path. See [Windows rollback](README.md#windows) or [Linux rollback](README.md#linux). If you keep your existing terminal bindings, make sure your terminal passes the two shortcuts to cdesk.
+Keep the backup path. See [Windows rollback](GUIDE.md#windows) or [Linux rollback](GUIDE.md#linux). If you keep your existing terminal bindings, make sure your terminal passes the two shortcuts to cdesk.
 
 ## 3. Connect one agent
 
@@ -56,7 +56,7 @@ Add a second CLI later under **Esc → Subscriptions & API keys**. Press **m** t
 
 Press **r** for a PrePR snapshot. **Right** moves into code. Press **Enter** on a line to comment and **Alt+Enter** to send. **Shift+R** refreshes the snapshot. **Alt+B** returns to the task board.
 
-Edits live in separate Git worktrees, so the original checkout can stay clean. When you're ready, read [Submit from PrePR](README.md#submit-from-prepr) before using **Ctrl+S**. A local submission squashes task changes into one commit per selected repository.
+Edits live in separate Git worktrees, so the original checkout can stay clean. When you're ready, read [Submit from PrePR](GUIDE.md#submit-from-prepr) before using **Ctrl+S**. A local submission squashes task changes into one commit per selected repository.
 
 Choose **Esc → Exit** on the board. Run `cdesk` from the same absolute folder to resume. Press **Alt+R** to reopen the saved review.
 
@@ -64,7 +64,7 @@ Choose **Esc → Exit** on the board. Run `cdesk` from the same absolute folder 
 
 - **Empty board** — check the launch folder. Each folder has its own workspace.
 - **Repository missing** — check that it has a `.git` directory and `git log -1` succeeds. Uncommitted edits in the original checkout stay there.
-- **Codex login link error** — cdesk needs file-based credential storage and file symlink support. On Windows check Developer Mode. See [how sign-in works](README.md#data-and-compatibility).
+- **Codex login link error** — cdesk needs file-based credential storage and file symlink support. On Windows check Developer Mode. See [how sign-in works](GUIDE.md#data-and-compatibility).
 - **Older installation starts** — check `where.exe cdesk` on Windows or `type -a cdesk` on Linux for older copies earlier on PATH.
 
 Uninstalling cdesk leaves your task data and terminal customizations in place. The workspace layout is stored in `.cdesk-rust/workspace.json`. Full task state and settings live in `%LOCALAPPDATA%\cdesk-rust` or `$XDG_STATE_HOME/cdesk-rust` (usually `~/.local/state/cdesk-rust`). Keep these files private.

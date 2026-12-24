@@ -10,7 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 HOME = re.compile(rb"(?i)(?:[a-z]:[\\/]users[\\/]|/(?:users|home)/)[^\\/\0\r\n]{1,80}[\\/]")
-DOCS = {"README.md", "GETTING_STARTED.md", "THIRD-PARTY.txt", "LICENSE",
+DOCS = {"GUIDE.md", "GETTING_STARTED.md", "THIRD-PARTY.txt", "LICENSE",
         "PROMPT-TERMINAL-LICENSE.txt", "PERFORMANCE.md", "harness.md", "PACKAGING.md", "copyright"}
 FONTS = {"SpaceMono", "IBMPlexMono", "JetBrainsMono", "VT323", "DepartureMono", "FiraMono"}
 
@@ -80,6 +80,9 @@ def check(path, wix):
                      if p.suffix in {".ttf", ".otf"}}
     seen = set()
     for name, data in msi_files(path, wix) if win else deb_files(path):
+        # Earlier packages called the full user guide README.md.
+        if name == "README.md":
+            name = "GUIDE.md"
         require(name in required and name not in seen and data, f"Unexpected, empty or duplicate file {name}")
         seen.add(name)
         require(not HOME.search(data) and not HOME.search(data.replace(b"\0", b"")),

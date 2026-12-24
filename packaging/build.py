@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'^version = "([^"]+)"', (ROOT / 'Cargo.toml').read_text(), re.M)[1]
 EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "0"))
-DOCS = ["README.md", "GETTING_STARTED.md", "harness.md", "THIRD-PARTY.txt",
+DOCS = ["GUIDE.md", "GETTING_STARTED.md", "harness.md", "THIRD-PARTY.txt",
         "PROMPT-TERMINAL-LICENSE.txt", "PERFORMANCE.md"]
 HOME = re.compile(rb"(?i)(?:[a-z]:[\\/]users[\\/]|/(?:users|home)/)[^\\/\0\r\n]{1,80}[\\/]")
 
