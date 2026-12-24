@@ -1,0 +1,207 @@
+name: Build cdesk release
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create an unpublished GitHub draft after all checks pass
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: cdesk-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Vendor locked dependencies and pinned whisper.cpp
+        id: source
+        run: |
+          version=$(cat packaging/rust-version)
+          rustup toolchain install "$version" --profile minimal
+          export RUSTUP_TOOLCHAIN="$version"
+          cargo fetch --locked
+          python packaging/release.py prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-source
+          path: dist/*-source.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  build:
+    needs: source
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: part-source
+          path: incoming
+      - name: Extract the matching source and install Rust
+        shell: bash
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          version=$(cat packaging/rust-version)
+          rustup toolchain install "$version" --profile minimal
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
+          echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+          python packaging/release.py unpack "incoming/cdesk-$VERSION-source.tar.gz" "$RUNNER_TEMP/cdesk"
+      - name: Build and inspect the Windows MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP/cdesk/src"
+          ./packaging/build-release.ps1 -OutDir "$env:GITHUB_WORKSPACE/dist"
+      - name: Build and inspect the Debian package
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          cd "$RUNNER_TEMP/cdesk/src"
+          bash packaging/build-release.sh "$GITHUB_WORKSPACE/dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  acceptance:
+    needs: [source, build]
+    uses: ./.github/workflows/acceptance.yml
+    with:
+      version: ${{ needs.source.outputs.version }}
+
+  bundle:
+    needs: [checks, source, acceptance]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          path: dist
+          merge-multiple: true
+      - name: Check expected names, Debian version and final hashes
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          # A literal tilde in a Bash replacement can expand to the home path.
+          expected="$(printf '%s' "$VERSION" | tr '-' '~')-1"
+          actual=$(dpkg-deb -f dist/*.deb Version)
+          echo "Debian version $actual, expected $expected"
+          test "$actual" = "$expected"
+          python packaging/release.py assemble dist
+          cd dist
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cdesk-${{ needs.source.outputs.version }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+
+  draft:
+    needs: [source, bundle]
+    if: inputs.draft && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cdesk-${{ needs.source.outputs.version }}
+          path: dist
+      - name: Create a new draft for the tested commit
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          sha256sum -c SHA256SUMS
+          test "$(find . -mindepth 1 | wc -l)" -eq 4
+          assets=("cdesk-$VERSION-x64.msi" "cdesk_${VERSION}-1_amd64.deb" "cdesk-$VERSION-source.tar.gz" SHA256SUMS)
+          for file in "${assets[@]}"; do test -s "$file"; done
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name' > ../existing-tags
+          if grep -Fxq "$tag" ../existing-tags; then
+            echo "::error::A draft or release for $tag already exists. No assets changed."
+            exit 1
+          fi
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
+            echo "::error::The tag $tag already exists. Choose an unused version."
+            exit 1
+          fi
+          flags=()
+          if [[ $VERSION == *-alpha.* ]]; then flags+=(--prerelease); fi
+          url="$GITHUB_SERVER_URL/$GH_REPO"
+          files="$url/releases/download/$tag"
+          cat > ../notes.md <<EOF
+          [Install and connect an agent]($url/blob/$GITHUB_SHA/GETTING_STARTED.md)
+
+          - [Windows x64 installer]($files/${assets[0]}) (unsigned)
+          - [Debian and Ubuntu amd64 package]($files/${assets[1]})
+          - [Matching source and dependencies]($files/${assets[2]})
+          - [SHA-256 checksums]($files/SHA256SUMS)
+          EOF
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "cdesk $tag" \
+            --notes-file ../notes.md "${flags[@]}" "${assets[@]}"
+          gh api --paginate "repos/$GH_REPO/releases" |
+            jq --arg tag "$tag" '.[] | select(.tag_name == $tag)' > ../uploaded.json
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" '
+            .draft and .target_commitish == $sha and (.assets | length == 4)
+            and .prerelease == ($tag | contains("-alpha."))
+          ' ../uploaded.json
+          for file in "${assets[@]}"; do
+            sum=$(sha256sum "$file" | cut -d' ' -f1)
+            jq -e --arg f "$file" --arg d "sha256:$sum" '.assets[] | select(.name == $f) | .digest == $d' ../uploaded.json
+            echo "Verified uploaded asset $file"
+          done
+          jq -r '"[Review the draft](\(.html_url))"' ../uploaded.json >> "$GITHUB_STEP_SUMMARY"

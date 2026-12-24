@@ -1,5 +1,31 @@
 # Building and releasing cdesk
 
+## Run a release
+
+1. Set the next version in `Cargo.toml`. Update the `cdesk` entry in `Cargo.lock` with Cargo. Use `X.Y.Z-alpha.N` for an alpha or `X.Y.Z` for a stable release. Merge to the default branch once **Checks** passes.
+2. In **Actions**, select **Build cdesk release** and click **Run workflow**. Select the default branch. Leave the draft option unchecked for a rehearsal. Check it to prepare an unpublished GitHub release.
+3. Download `cdesk-<version>` from the run. It contains the MSI, the Debian package, the source archive and `SHA256SUMS`. The smaller `part-*` artifacts are intermediate files. Verify the extracted bundle with `sha256sum -c SHA256SUMS` on Linux or `Get-FileHash` on Windows.
+4. For a draft, open **Releases**. Check the target commit, four assets, prerelease flag and links. Add a short changelog, then choose **Publish release** when ready. The workflow never publishes. APT signing and Pages deployment run separately after publication.
+
+The equivalent commands from a checkout connected to GitHub are
+
+~~~sh
+gh workflow run release.yml --ref main
+gh workflow run release.yml --ref main -f draft=true
+~~~
+
+Choose one command per run. The first creates build artifacts only. The second also creates a draft. Alpha versions are marked as prereleases. An existing tag or release blocks creation of another draft. If an upload failed partway through, inspect the draft and remove it only after confirming it is safe to discard. Use a new version for any published changes.
+
+### What runs
+
+- Pushes to `main` and pull requests run the Rust tests, formatting, Clippy, packaging tests, license inventory and Linux setup checks. The release workflow repeats these checks at the selected commit.
+- Both platforms build from the same source archive using the Rust version in `packaging/rust-version` and the locked, vendored dependencies. The Linux app targets musl. Its voice helper builds in Debian 12. Windows uses MSVC and WiX.
+- Separate Windows, Ubuntu and Debian jobs install and remove the packages. They run terminal tests for worktrees, PrePR, local submission and reopening. The hosted jobs use offline provider fixtures. Windows and Ubuntu also check that both signed-out provider CLIs offer sign-in.
+- The final bundle is available for 14 days. A draft can run only on the default branch. Only that job requests write access to repository contents. It checks the uploaded hashes. No provider login, APT signing key or personal access token is needed for these builds.
+- The MSI is unsigned. The Debian download uses a hyphen for GitHub filenames and a tilde in the internal prerelease version. The APT workflow checks the internal version.
+
+If using a private repository, enable GitHub Actions and allow the workflow to request `contents: write` for drafts. First run a build without a draft to check runner availability and package installation. Use [the manual build](#build-from-a-clean-release-commit) to investigate failures.
+
 ## Source and attribution
 
 cdesk is GPL-3.0-only, copyright © 2026 demo-kode. Distribute the matching source archive at no charge beside the MSI and Debian package. Keep the archive accessible for every published build, including previous APT packages. See [GPLv3 section 6](https://spdx.org/licenses/GPL-3.0-only.html) and the included [license](LICENSE).

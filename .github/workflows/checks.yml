@@ -1,0 +1,49 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install the release toolchain
+        shell: bash
+        run: |
+          version=$(cat packaging/rust-version)
+          rustup toolchain install "$version" --profile minimal --component clippy,rustfmt
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
+      - run: cargo fetch --locked
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --offline --all-targets --features fixtures -- -D warnings
+      - run: cargo clippy --locked --offline --bin cdesk -- -D warnings
+      - name: Rust tests with offline provider fixtures
+        run: cargo test --offline --locked --features fixtures
+      - name: Check release tooling
+        run: python -m unittest discover -s tests -p test_release.py -v
+      - name: Audit locked dependencies and licenses
+        if: runner.os == 'Linux'
+        run: python scripts/audit_notices.py
+      - name: Linux installer and shortcut restoration
+        if: runner.os == 'Linux'
+        run: bash tests/install-linux.sh

@@ -43,7 +43,8 @@ jobs:
           packages=(cdesk_*_amd64.deb)
           test "${#packages[@]}" = 1
           version=${TAG#v}
-          test "$(dpkg-deb -f "${packages[0]}" Version)" = "${version/-/~}-1"
+          expected="$(printf '%s' "$version" | tr '-' '~')-1"
+          test "$(dpkg-deb -f "${packages[0]}" Version)" = "$expected"
           sha256sum "${packages[0]}" "cdesk-$version-source.tar.gz" | while read -r hash file; do
             grep -Fx "$hash  $file" SHA256SUMS
           done
