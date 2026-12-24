@@ -4,7 +4,7 @@ import gzip
 import hashlib
 import io
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
@@ -83,6 +83,15 @@ def msi(args, payload):
 def tar(files):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        # dpkg expects parent directories to precede files on a clean system.
+        parents = {p for name in files for p in PurePosixPath(name).parents if p.parts}
+        for p in sorted(parents):
+            entry = tarfile.TarInfo("./" + str(p))
+            entry.type = tarfile.DIRTYPE
+            entry.mtime = EPOCH
+            entry.mode = 0o755
+            entry.uname = entry.gname = "root"
+            archive.addfile(entry)
         for name, data in sorted(files.items()):
             entry = tarfile.TarInfo("./" + name)
             entry.size = len(data)

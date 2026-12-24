@@ -40,12 +40,20 @@ def deb_files(path):
         control = archive.extractfile("./control").read().decode().splitlines()
         require("Package: cdesk" in control and "Architecture: amd64" in control, "Invalid package metadata")
     with tarfile.open(fileobj=io.BytesIO(parts["data.tar.gz"]), mode="r:gz") as archive:
+        targets = {PurePosixPath(p) for p in ("usr/bin", "usr/share/doc/cdesk",
+                   "usr/share/fonts/truetype/cdesk", "usr/share/fonts/opentype/cdesk")}
+        allowed = targets | {parent for p in targets for parent in p.parents if parent.parts}
+        directories = {PurePosixPath(".")}
         for member in archive:
             name = PurePosixPath(member.name)
-            require(member.isfile() and not name.is_absolute() and ".." not in name.parts,
-                    "Unexpected archive member")
-            require(name.parent.as_posix() in {"usr/bin", "usr/share/doc/cdesk",
-                    "usr/share/fonts/truetype/cdesk", "usr/share/fonts/opentype/cdesk"}, "Unexpected location")
+            require(not name.is_absolute() and ".." not in name.parts, "Unexpected archive path")
+            require(name.parent in directories, f"Missing parent directory before {name}")
+            if member.isdir():
+                require(name in allowed and name not in directories and member.mode == 0o755
+                        and member.uid == member.gid == 0, f"Unexpected directory {name}")
+                directories.add(name)
+                continue
+            require(member.isfile() and name.parent in targets, f"Unexpected payload {name}")
             require(member.mode == (0o755 if name.parent.as_posix() == "usr/bin" else 0o644),
                     f"Wrong permissions for {name}")
             yield name.name, archive.extractfile(member).read()
