@@ -9,7 +9,7 @@ A native terminal workspace for running coding agents and reviewing changes acro
 | Platform | Package | Terminal setup |
 |---|---|---|
 | Windows x64 | Run the MSI, then open a fresh Windows Terminal session | `cdesk --setup-terminal` |
-| Debian or Ubuntu amd64 | [Download the .deb](GETTING_STARTED.md#debian-or-ubuntu-amd64) and run `sudo apt-get install ./cdesk_*_amd64.deb` | `cdesk-setup` |
+| Debian or Ubuntu amd64 | [Add the signed APT source](GETTING_STARTED.md#debian-or-ubuntu-amd64), then run `sudo apt-get update && sudo apt-get install cdesk` | `cdesk-setup` |
 
 Terminal setup is optional and can change **Ctrl+V** and **Alt+Enter** across profiles. Run it as your desktop user. Launch `cdesk` from the folder containing your repositories.
 

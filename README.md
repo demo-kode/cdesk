@@ -38,7 +38,10 @@ Once the agents finish, press `Ctrl+S`. Edit the draft, then squash changes into
 
 ## Get started
 
-You need Git and either [Codex](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/setup). Install cdesk using the [Windows MSI](GETTING_STARTED.md#windows-x64) or [Debian or Ubuntu package](GETTING_STARTED.md#debian-or-ubuntu-amd64).
+You need Git and either [Codex](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/setup).
+
+- **Windows x64** — [Install the MSI](GETTING_STARTED.md#windows-x64).
+- **Debian or Ubuntu amd64** — [Set up the signed APT repository once](GETTING_STARTED.md#debian-or-ubuntu-amd64), then run `sudo apt-get install cdesk`.
 
 Open a terminal in a trusted folder containing your Git repositories.
 

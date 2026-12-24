@@ -12,13 +12,25 @@ Install [Git for Windows](https://git-scm.com/downloads/win) if `git --version` 
 
 ### Debian or Ubuntu amd64
 
-Download the **amd64 .deb** from [GitHub Releases](https://github.com/demo-kode/cdesk/releases). Check its SHA-256 hash against `SHA256SUMS` from the same release. In a folder containing only that version of the package, run the following command.
+**Signed APT repository** · [Debian and Ubuntu amd64](https://demo-kode.github.io/cdesk/)
+
+Run these commands once to add the [cdesk package source](https://demo-kode.github.io/cdesk/cdesk-archive-keyring.deb) and install the current version. This channel includes alpha releases.
 
 ~~~sh
-sudo apt-get install ./cdesk_*_amd64.deb
+curl -fsSLO https://demo-kode.github.io/cdesk/cdesk-archive-keyring.deb &&
+echo '8526161cae4a249f6ee51d093710a16c77320be67f200c7680e3eaa6ab22794e  cdesk-archive-keyring.deb' | sha256sum -c - &&
+sudo apt-get install ./cdesk-archive-keyring.deb &&
+sudo apt-get update &&
+sudo apt-get install cdesk
 ~~~
 
-APT installs Git as a dependency. Run `cdesk --version` to verify the installation. To upgrade, repeat the command with a newer package. To uninstall, run `sudo apt-get remove cdesk`.
+The setup package adds a key scoped to this source and an APT preference that only allows `cdesk` from it. The [public key](https://demo-kode.github.io/cdesk/cdesk.gpg) fingerprint is `7968CD44B864DE8C844A946E30F7AFEDBD20CC30`.
+
+APT installs Git as a dependency. Run `cdesk --version` to verify the installation. Future versions appear in normal APT updates. To update just cdesk, run `sudo apt-get update && sudo apt-get install --only-upgrade cdesk`.
+
+If you prefer a single version, download the **amd64 .deb** from [GitHub Releases](https://github.com/demo-kode/cdesk/releases). Check its SHA-256 hash against `SHA256SUMS` from that release and run `sudo apt-get install ./cdesk_*_amd64.deb` in a folder with only that version.
+
+To uninstall, run `sudo apt-get remove cdesk`. To remove the APT source, preference and key, run `sudo apt-get purge cdesk-archive-keyring`.
 
 ## 2. Configure the terminal
 
